@@ -1,0 +1,5 @@
+# 敏感文件 —— API Key 绝不能提交到 Git
+.env
+
+# 依赖
+node_modules/

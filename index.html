@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 智能文案生成器</title>
+  <!-- 引入样式 -->
+  <link rel="stylesheet" href="css/style.css">
+  <!-- 新增UI元素的样式 -->
+  <style>
+    /* ---- 文案类型下拉框 ---- */
+    .preset-select {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 40px;
+    }
+    .preset-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79,70,229,.12);
+    }
+
+    /* ---- 次数不足警告 ---- */
+    .usage-warning {
+      display: none;
+      margin-left: 8px;
+      font-size: 12px;
+      color: #f59e0b;
+      font-weight: 600;
+      animation: pulse 2s ease-in-out infinite;
+      white-space: nowrap;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .5; }
+    }
+
+    /* ---- 按钮加载中旋转动画 ---- */
+    .btn-spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      vertical-align: middle;
+      margin-right: 2px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- 结果区内置复制按钮 ---- */
+    .copy-inline-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 14px;
+      padding: 8px 20px;
+      border-radius: var(--radius-full);
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all var(--transition);
+    }
+    .copy-inline-btn:hover {
+      background: var(--primary-hover);
+      box-shadow: var(--shadow-md);
+    }
+
+    /* ---- 响应式调整 ---- */
+    @media (max-width: 480px) {
+      .usage-warning { display: none !important; }
+      .preset-select { font-size: 14px; padding: 8px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 顶部导航栏 ==================== -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <!-- Logo -->
+      <a href="#" class="logo">
+        <svg class="logo-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .962 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.962 0z"/>
+        </svg>
+        <span>AI文案</span>
+      </a>
+
+      <!-- 导航链接 -->
+      <nav class="nav-links">
+        <a href="#generator">文案生成</a>
+        <a href="#pricing">付费升级</a>
+      </nav>
+
+      <!-- 剩余次数徽章 + 次数不足警告 -->
+      <div style="display:flex;align-items:center;gap:0;">
+        <button class="btn-nav" id="usageBadge" title="今日剩余免费次数">
+          剩余 <strong id="remainCount">3</strong> 次
+        </button>
+        <span class="usage-warning" id="usageWarning">⚠ 次数即将用完</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主视觉区 ==================== -->
+  <section class="hero">
+    <div class="container">
+      <h1 class="hero-title">AI 智能文案生成器</h1>
+      <p class="hero-sub">输入关键词，3秒生成高质量朋友圈、短视频、职场、软文文案</p>
+    </div>
+  </section>
+
+  <!-- ==================== 功能输入区 ==================== -->
+  <section class="generator" id="generator">
+    <div class="container">
+      <div class="card card-generator">
+
+        <!-- 文案类型预设下拉框 -->
+        <div class="category-group">
+          <span class="label">文案类型</span>
+          <select class="preset-select" id="presetSelect">
+            <option value="moments">📱 朋友圈文案</option>
+            <option value="video">🎬 短视频标题</option>
+            <option value="soft">🛒 电商产品描述</option>
+            <option value="work">💼 职场朋友圈</option>
+          </select>
+        </div>
+
+        <!-- 风格语气子选项（根据文案类型动态变化） -->
+        <div class="tone-group" id="toneGroup">
+          <span class="label">风格语气</span>
+          <div class="tone-tabs" id="toneTabs">
+            <!-- JS 动态渲染 -->
+          </div>
+        </div>
+
+        <!-- 关键词输入 -->
+        <div class="input-group">
+          <label class="label" for="keyword">关键词 <span class="label-hint">（描述你想要的主题或内容）</span></label>
+          <div class="input-wrap">
+            <textarea
+              id="keyword"
+              class="keyword-input"
+              placeholder="例如：新品咖啡上市推广、周末露营游记、年终工作总结、美妆产品种草..."
+              maxlength="120"
+              rows="3"
+            ></textarea>
+            <span class="char-count" id="charCount">0 / 120</span>
+          </div>
+        </div>
+
+        <!-- 生成按钮 -->
+        <button class="btn-generate" id="btnGenerate">
+          <svg class="spark-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .962 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.962 0z"/>
+          </svg>
+          一键生成文案
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 文案展示区 ==================== -->
+  <section class="result-section" id="resultSection" style="display:none;">
+    <div class="container">
+      <div class="card card-result">
+
+        <!-- 结果头部：标题 + 操作按钮 -->
+        <div class="result-header">
+          <h3 class="result-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .962 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.962 0z"/>
+            </svg>
+            生成结果
+          </h3>
+          <div class="result-actions">
+            <button class="btn-icon" id="btnCopy" title="复制文案">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>复制</span>
+            </button>
+            <button class="btn-icon" id="btnRegenerate" title="重新生成">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+              </svg>
+              <span>换一个</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 文案正文 -->
+        <div class="result-content" id="resultContent">
+          <p class="result-placeholder">点击上方按钮生成精彩文案</p>
+        </div>
+
+        <!-- 生成中 Loading -->
+        <div class="loading-overlay" id="loadingOverlay" style="display:none;">
+          <div class="loading-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <p>AI 正在为你创作...</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 付费引导区 ==================== -->
+  <section class="pricing" id="pricing">
+    <div class="container">
+      <h2 class="section-title">解锁无限生成</h2>
+      <p class="section-desc">每日免费 3 次不够用？升级会员享无限生成 + 更多高级风格</p>
+
+      <div class="pricing-cards">
+        <!-- 免费版 -->
+        <div class="price-card">
+          <div class="price-header">
+            <span class="plan-name">免费版</span>
+            <span class="plan-price">¥0<small>/天</small></span>
+          </div>
+          <ul class="plan-features">
+            <li>每日 3 次生成</li>
+            <li>4 种文案类型</li>
+            <li>4 种基础风格</li>
+            <li>一键复制</li>
+          </ul>
+          <button class="btn-plan" disabled>当前方案</button>
+        </div>
+
+        <!-- 专业版 -->
+        <div class="price-card price-card-pro">
+          <div class="price-badge">推荐</div>
+          <div class="price-header">
+            <span class="plan-name">专业版</span>
+            <span class="plan-price">¥19.9<small>/月</small></span>
+          </div>
+          <ul class="plan-features">
+            <li>无限次生成</li>
+            <li>全部文案类型</li>
+            <li>12 种高级风格</li>
+            <li>DeepSeek AI 驱动</li>
+            <li>历史记录保存</li>
+            <li>优先技术支持</li>
+          </ul>
+          <button class="btn-plan btn-plan-primary" id="btnUpgrade">立即升级</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 付费弹窗 ==================== -->
+  <div class="modal-overlay" id="payModal" style="display:none;">
+    <div class="modal-card">
+      <button class="modal-close" id="modalClose">&times;</button>
+      <div class="modal-icon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .962 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.962 0z"/>
+        </svg>
+      </div>
+      <h3>今日免费次数已用完</h3>
+      <p>升级专业版，畅享无限AI文案生成，每月仅需 ¥19.9</p>
+      <div class="modal-actions">
+        <button class="btn-plan btn-plan-primary" id="modalUpgrade">立即升级</button>
+        <button class="btn-plan btn-ghost" id="modalLater">明天再来</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Toast 消息提示 ==================== -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ==================== 底部版权 ==================== -->
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2025 AI文案生成器 &middot; 基于 DeepSeek 大模型驱动 &middot; 让创作更简单</p>
+    </div>
+  </footer>
+
+  <!-- 引入脚本 -->
+  <script src="js/main.js"></script>
+</body>
+</html>

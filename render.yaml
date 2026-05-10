@@ -1,0 +1,16 @@
+# Render Blueprint 配置文件
+# 文档: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: ai-copywriter
+    env: node
+    region: singapore          # 新加坡节点，国内访问较快
+    plan: free                 # 免费计划
+    branch: main
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      # ⚠ 部署时在 Render 控制台填入真实 Key，切勿上传到代码仓库
+      - key: DEEPSEEK_API_KEY
+        sync: false
